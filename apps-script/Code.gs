@@ -30,7 +30,7 @@ function installTriggers() {
 function runCreate_(dryRun) {
   const now = now_();
   const monday = weekMonday(now);
-  const week = isoWeek(monday);
+  const week = weekNumber(monday);
   const name = reportName(week);
   const rangeText = formatRange(monday);
   console.log(`Target: ${name} (week ${week}, ${rangeText})${dryRun ? ' [dry run]' : ''}`);
@@ -74,7 +74,7 @@ function runCreate_(dryRun) {
 function runSend_(dryRun, force) {
   const now = now_();
   const monday = weekMonday(now);
-  const week = isoWeek(monday);
+  const week = weekNumber(monday);
   const name = reportName(week);
   console.log(`Looking for ${name}${dryRun ? ' [dry run]' : ''}`);
 

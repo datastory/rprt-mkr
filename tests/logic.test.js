@@ -6,14 +6,23 @@ const { ctx, run } = makeEnv();
 const d = (s) => new Date(s + 'T12:00:00Z');
 const call = (expr) => run(expr);
 
-test('monday and iso week', () => {
+test('monday of week', () => {
   assert.strictEqual(run(`weekMonday(new Date('2026-12-08T11:00:00Z')).toISOString().slice(0,10)`), '2026-12-07');
   assert.strictEqual(run(`weekMonday(new Date('2026-12-11T23:59:00Z')).toISOString().slice(0,10)`), '2026-12-07');
   assert.strictEqual(run(`weekMonday(new Date('2026-12-07T00:00:00Z')).toISOString().slice(0,10)`), '2026-12-07');
-  assert.strictEqual(run(`isoWeek(new Date('2026-12-07T00:00:00Z'))`), 50);
-  assert.strictEqual(run(`isoWeek(new Date('2025-12-29T00:00:00Z'))`), 1);
-  assert.strictEqual(run(`isoWeek(new Date('2026-12-28T00:00:00Z'))`), 53);
-  assert.strictEqual(run(`isoWeek(new Date('2027-01-04T00:00:00Z'))`), 1);
+});
+
+test('week number = count of Mondays so far this year', () => {
+  const w = (d) => run(`weekNumber(new Date('${d}T00:00:00Z'))`);
+  assert.strictEqual(w('2026-12-07'), 49); // the example from the report
+  assert.strictEqual(w('2026-11-30'), 48);
+  assert.strictEqual(w('2026-01-05'), 1); // first Monday of 2026
+  assert.strictEqual(w('2026-12-28'), 52);
+  assert.strictEqual(w('2025-12-29'), 52); // belongs to 2025
+  assert.strictEqual(w('2025-12-08'), 49);
+  assert.strictEqual(w('2027-01-04'), 1);
+  assert.strictEqual(w('2024-01-01'), 1); // year starting on a Monday
+  assert.strictEqual(w('2024-12-30'), 53);
 });
 
 test('range formatting', () => {

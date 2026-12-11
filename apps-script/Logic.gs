@@ -25,11 +25,16 @@ function weekMonday(date) {
   return d;
 }
 
-/** ISO week number of the week starting on `monday` (the week's Thursday decides the year). */
-function isoWeek(monday) {
-  const thursday = new Date(monday.getTime() + 3 * DAY_MS);
-  const jan1 = Date.UTC(thursday.getUTCFullYear(), 0, 1);
-  return Math.floor((thursday.getTime() - jan1) / DAY_MS / 7) + 1;
+/**
+ * Report week number: week 1 is the week that starts on the year's first Monday,
+ * so the number is "how many Mondays this year so far". A week belongs to the
+ * year of its Monday (e.g. 7. 12. 2026 -> 49, 4. 1. 2027 -> 1).
+ */
+function weekNumber(monday) {
+  const year = monday.getUTCFullYear();
+  const first = new Date(Date.UTC(year, 0, 1));
+  first.setUTCDate(1 + ((8 - first.getUTCDay()) % 7)); // first Monday of the year
+  return Math.round((monday.getTime() - first.getTime()) / DAY_MS / 7) + 1;
 }
 
 /** '7. – 11. 12.'  or, across months, '30. 11. – 4. 12.' */
