@@ -1,73 +1,63 @@
-# Setup (one time, ~20 minutes)
+# Setup (one time, ~10 minutes)
 
-The automation acts as **your own Google account**, so the copied reports are
-owned by you. This needs an OAuth client and a refresh token.
+Everything runs inside your Google account (Apps Script). No Google Cloud
+project, no GitHub secrets, no tokens.
 
-## 1. Google Cloud project and OAuth client
+## 1. Drive folder and the first report
 
-1. Open <https://console.cloud.google.com/> and create a project (e.g. `report-bot`).
-2. **APIs & Services → Library**: enable **Google Drive API** and **Gmail API**.
-3. **APIs & Services → OAuth consent screen** (or *Google Auth Platform*):
-   - User type **External**, fill in app name and your e-mail.
-   - Add yourself as a **test user**.
-   - Click **Publish app** so the status is **In production**.
-     (In *Testing* mode Google expires the refresh token after 7 days and the
-     jobs would stop working. An unverified app is fine for personal use; you
-     will only see an "unverified app" warning once, when you consent.)
-4. **APIs & Services → Credentials → Create credentials → OAuth client ID**,
-   type **Desktop app**. Download the JSON file (`client_secret_….json`).
-   Keep it out of the repo (it is git-ignored).
+1. Create one Drive folder for all reports. Share it with your coworkers as **Editor**.
+2. Convert your latest report to a Google Doc: open the `.docx` in Drive with
+   *Google Docs*, then **File → Save as Google Docs**. Check the formatting.
+3. Rename the Google Doc to `Report_SR_NN` (e.g. `Report_SR_49`) and move it
+   into the folder. (`Report_SR_49.docx` as a name also works.)
+4. Make sure it contains these two lines (any week/date values):
+   `TÝDENNÍ REPORT: 49. týden` and `Období: 14. – 18. 12.`
+5. Copy the folder ID from the URL: `https://drive.google.com/drive/folders/<THIS_IS_THE_ID>`.
 
-## 2. Get the refresh token (on your computer)
+## 2. Create the script
 
-```bash
-pip install -r requirements.txt
-python -m reportbot.get_refresh_token path/to/client_secret.json
-```
+1. Go to <https://script.google.com> → **New project**. Name it e.g. `Weekly report`.
+2. Create three script files (**+ → Script**) named `Config`, `Logic`, `Code`
+   and paste in the contents of `apps-script/Config.gs`, `Logic.gs`, `Code.gs`
+   (replace the default `Code.gs` content).
+3. **Project Settings** (gear) → tick **Show "appsscript.json" manifest file in
+   editor**, open it and paste `apps-script/appsscript.json` (sets time zone UTC).
+4. In `Config`, set `FOLDER_ID` to the folder ID from step 1.5.
 
-A browser opens; sign in with the Google account that owns the Drive folder and
-allow Drive + "send email" access. The script prints three values.
+## 3. Test (nothing is changed or sent)
 
-## 3. Drive folder
+In the editor, pick `createWeeklyReportDryRun` in the function dropdown and
+press **Run**. The first run asks for permission (Drive, Docs, send e-mail);
+Google shows an "unverified app" warning because it is your own script:
+**Advanced → Go to Weekly report (unsafe) → Allow**.
+Open **Execution log**: it should list the source report and say the header
+lines were found. Then run `sendWeeklyReportDryRun` the same way (it fails
+with "not found" until this week's report exists, which is correct).
 
-1. Create one Drive folder for all reports (and put the current report in it
-   as `Report_SR_NN.docx`, e.g. `Report_SR_49.docx`).
-2. Share the folder with your coworkers as **Editor**.
-3. Open the folder; the ID is the last part of the URL:
-   `https://drive.google.com/drive/folders/<THIS_IS_THE_ID>`.
+Optional full rehearsal: set `TEST_DATE: '2026-12-08'` in `Config`, run
+`createWeeklyReport`, look at the new doc in the folder, delete it, then set
+`TEST_DATE` back to `''`.
 
-The job creates the `Archiv` subfolder itself when it first needs it.
+## 4. Switch on the schedule
 
-## 4. GitHub secrets and variables (private repo!)
+Run `installTriggers` once. It creates:
 
-Repository **Settings → Secrets and variables → Actions**:
-
-| Kind | Name | Value |
+| Job | When | Function |
 |---|---|---|
-| Secret | `GOOGLE_CLIENT_ID` | printed in step 2 |
-| Secret | `GOOGLE_CLIENT_SECRET` | printed in step 2 |
-| Secret | `GOOGLE_REFRESH_TOKEN` | printed in step 2 |
-| Variable | `DRIVE_FOLDER_ID` | folder ID from step 3 |
-| Variable | `REPORT_RECIPIENT` | `jan.cibulka@rozhlas.cz` |
+| Create report | Tuesday ~11:00 UTC | `createWeeklyReport` |
+| E-mail link | Thursday ~13:00 UTC | `sendWeeklyReport` |
 
-Use a **private** repository: GitHub disables scheduled workflows in public
-repos after 60 days without activity.
+Google runs time-based triggers within about ±15 minutes of the chosen time.
+Check them under **Triggers** (clock icon).
 
-## 5. Test before relying on it
+## Failures
 
-**Actions → Create weekly report → Run workflow**, tick **Dry run**. The log
-shows which file would be copied and the updated header; nothing is changed.
-Do the same for **Send weekly report**. Then run each once for real with a
-test folder if you want to see the result.
+If either job fails (e.g. the header text was not found, or no report exists on
+Thursday) you get an e-mail with the error, and nothing is sent to Jan.
+`sendWeeklyReportAgain` re-sends the mail; the normal job never sends twice for
+the same week.
 
-The `date` input pretends today is another day, e.g. `2026-12-08`.
+## Updating the script later
 
-## Schedule
-
-| Workflow | When (UTC) | File |
-|---|---|---|
-| Create weekly report | Tuesday 11:00 | `.github/workflows/create-report.yml` |
-| Send weekly report | Thursday 13:00 | `.github/workflows/send-report.yml` |
-
-GitHub may start scheduled runs up to ~30 minutes late. If a run fails GitHub
-e-mails you (the person who last edited the workflow).
+Edit the files in the Apps Script editor (and keep this repo in sync). If you
+change the e-mail text, edit `EMAIL_BODY` in `Config`.
